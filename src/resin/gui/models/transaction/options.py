@@ -99,10 +99,13 @@ class TransactionOptions(Json.Serial[TransactionOptionsDict]):
         *, 
         ref_date: dt.DateValue | None,
         dt_fmt: str | None = None
-    ) -> Path:
+    ) -> Path: # maybe should return None instead?
+        """
+        - *`@note`* `if path is None` then tries to use `self.export.file.path` 
+        - sets value of then `returns` `self.export.file.path`
+        """
         if (not self.export):
             raise ValueError(LogMsg(f"self.export (ExportOptions) is undefined"))
-
         if (not self.export.file):
             if (not path):
                 raise ValueError(LogMsg(f"path must be defined when self.export.file is undefined"))
@@ -120,6 +123,16 @@ class TransactionOptions(Json.Serial[TransactionOptionsDict]):
                 dt_fmt=dt_fmt
             )
         
+        return self.export.file.path
+
+    def get_export_path(self) -> Path:
+        """
+        - *`@raises`* `ValueError` if `self.export` or `self.export.file` are undefined
+        """
+        if (not self.export):
+            raise ValueError(LogMsg(f"self.export (ExportOptions) is undefined"))
+        if (not self.export.file):
+            raise ValueError(LogMsg(f"self.export.file (FileOptions) is undefined"))
         return self.export.file.path
 
     def to_dict(self) -> TransactionOptionsDict | dict[str, Any]:

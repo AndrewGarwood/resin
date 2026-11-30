@@ -8,3 +8,4 @@ from ._options import *
 from .types import *
 from .constants import *
 from .utils import *
+from .workbook_options import *

@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from concurrent.futures import Future
 from typing import (Any, Callable, Self, Sequence, overload, Literal)
 from resin.utils import runtime
+from resin.gui.com.gateway import ComGateway
 from resin.gui.services.pool.connection import ConnectionLease
 from resin.gui.services.transaction import Transaction, build_result_dict
 from resin.gui.models.transaction import (TransactionStage, TransactionDetails)
@@ -17,14 +18,14 @@ from .options import (SessionPoolOptions)
 from .worker import (SessionWorker)
 from .assignment import (TransactionAssignment, assign_batch)
 from .waiters import (wait_for_commands)
-from .types import (PendingCommand, SapGuiLauncher)
+from .types import (PendingCommand, SapGuiLauncher, ComGatewayFactory, ConnectionBootstrapper)
 from .command import (SessionCommandType)
 from .session_binding import (SessionBinding)
 from .session_locator import (SessionLocator)
 from .provisioner import (SessionProvisioner, SessionProvisionerOptions)
-from .provisioner_types import (SessionProvisioningResult)
+from .provisioner_types import (SessionProvisioningResult, SessionProvisionerOptionsDict)
 from .exceptions import (SessionPoolError)
-from pyqi import (Arbitrary, resolve_arbitrary, Array, Result)
+from pyqi import (Arbitrary, resolve_arbitrary, Array, Result, Json)
 
 
 
@@ -47,9 +48,7 @@ class SessionPool():
     ):
         binding_list = resolve_arbitrary(bindings)
         if (not binding_list):
-            raise ValueError(
-                f"SessionPool requires at least 1 SessionBinding"
-            )
+            raise ValueError(f"SessionPool requires at least 1 SessionBinding")
         self.validate_bindings(binding_list)
         self._connection_lease = connection_lease
         if self._connection_lease is not None:
@@ -82,12 +81,26 @@ class SessionPool():
     @classmethod
     def from_provisioner(
         cls, 
-        provisioner: SessionProvisioner, 
+        provisioner: SessionProvisioner 
+            | Json.ObjectSource[SessionProvisionerOptionsDict] 
+            | SessionProvisionerOptions, 
         /, 
         *, 
         options: SessionPoolOptions | None=None,
+        gateway_factory: ComGatewayFactory = ComGateway,
+        launcher: SapGuiLauncher | None = None,
+        connection_bootstrapper: ConnectionBootstrapper | None = None
     ) -> Self:
-        result = provisioner.provision()
+        prov = (
+            provisioner if isinstance(provisioner, SessionProvisioner) 
+            else SessionProvisioner(
+                provisioner,
+                gateway_factory=gateway_factory,
+                launcher=launcher,
+                connection_bootstrapper=connection_bootstrapper
+                )
+            )
+        result = prov.provision()
         return cls(
             result.bindings,
             options,
@@ -529,7 +542,7 @@ class SessionPool():
         /,
     ) -> None:
         """
-        use to ensure two workers to not target same SAP session
+        use to ensure that two workers do not target the same SAP session
         """
         seen: set[tuple[str, str]] = set()
 

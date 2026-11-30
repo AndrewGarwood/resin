@@ -15,12 +15,10 @@ provisioner = SessionProvisioner(
 ```
 """
 from __future__ import annotations
-from collections.abc import Callable
 import time
 
-from pyqi import (export)
+from pyqi import (export, Json)
 from lute import LogMsg, get_logger
-
 from resin.utils import runtime
 from resin.gui.com.gateway import ComGateway
 from resin.gui.core.application import Application
@@ -34,10 +32,11 @@ from resin.gui.services.pool.connection import ConnectionLease, ConnectionLocato
 from .provisioner_types import (
     SessionProvisionerOptions, 
     SessionProvisioningResult,
+    SessionProvisionerOptionsDict
 )
 from .session_binding import (SessionBinding)
 from .session_locator import (SessionLocator)
-from .types import (ConnectionBootstrapper, SapGuiLauncher)
+from .types import (ConnectionBootstrapper, SapGuiLauncher, ComGatewayFactory)
 
 mlog = get_logger(__file__)
 
@@ -55,10 +54,10 @@ class SessionProvisioner:
 
     def __init__(
         self,
-        options: SessionProvisionerOptions,
+        options: SessionProvisionerOptions | Json.ObjectSource[SessionProvisionerOptionsDict],
         /,
         *,
-        gateway_factory: Callable[[], ComGateway] = ComGateway,
+        gateway_factory: ComGatewayFactory = ComGateway,
         launcher: SapGuiLauncher | None = None,
         connection_bootstrapper: ConnectionBootstrapper | None = None
     ):
@@ -68,7 +67,7 @@ class SessionProvisioner:
         - *`@param`* `connection_bootstrapper (ConnectionBootstrapper | None)` 
             - callable that creates a `Connection` from an `Application` instance       
         """
-        self.options = options
+        self.options = SessionProvisionerOptions.from_object_source(options)
         self._gateway_factory = gateway_factory
         self._launcher = launcher
         self._connection_bootstrapper = connection_bootstrapper

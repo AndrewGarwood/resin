@@ -28,7 +28,10 @@ from .constants import (
 )
 from resin.utils import runtime
 from .utils import (
-    is_busy as ao_is_busy, to_error_tuple, require_ao_bool, _probe_macro_readiness,
+    is_busy as ao_is_busy, 
+    to_error_tuple, 
+    require_ao_bool, 
+    _probe_macro_readiness,
     error_is_clear
 )
 from pyqi import (Array, require, safe, guard, Function, Json)

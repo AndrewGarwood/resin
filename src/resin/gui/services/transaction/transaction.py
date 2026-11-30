@@ -6,7 +6,7 @@ from pathlib import Path
 import threading, time
 from typing import (Any, Callable, Optional, Self)
 from pyqi.models import StageTransition, Telemetry, Flow
-from pyqi import (fs, require, dt, export, Array)
+from pyqi import (fs, require, dt, export, Array, Json)
 from lute import LogMsg, get_logger, annotate
 from pyqi.models._result import Result
 from resin.utils import (default_copy_to_clipboard)
@@ -24,7 +24,8 @@ from resin.gui.models.transaction import (
     TransactionDetails, 
     TransactionStage,
     VariantOptions,
-    ExecutionType
+    ExecutionType,
+    TransactionOptionsDict
 )
 from .field_operation import (
     _FieldOperation, _SelectRadio, _SetCheckbox, _SetText, _SetMultiSelection
@@ -69,7 +70,7 @@ class Transaction(Flow[TransactionStage]):
     """
     def __init__(
         self, 
-        options: TransactionOptions, 
+        options: TransactionOptions | Json.ObjectSource[TransactionOptionsDict], 
         /,
         _id: fs.StrPath | None = None,
         *,
@@ -80,22 +81,22 @@ class Transaction(Flow[TransactionStage]):
     ): 
         self.strict = strict
         self.execute_fn = execute_fn
-
-        self.options = options
-        self.code = options.code
-        self.fields = deepcopy(options.fields)
-        self.layout = options.layout
-        self.method = ExecutionType.resolve(options.method)
-        self.export_options = options.export
-        self.variant = options.variant
+        _options = TransactionOptions.from_object_source(options)
+        self.options = _options
+        self.code = _options.code
+        self.fields = deepcopy(_options.fields)
+        self.layout = _options.layout
+        self.method = ExecutionType.resolve(_options.method)
+        self.export_options = _options.export
+        self.variant = _options.variant
         self.screens = Array.map(
-            options.screens, 
+            _options.screens, 
             lambda s: s.with_fields(deepcopy(s.fields))
         )
-        self.id = resolve_transaction_id(options, _id, extract_id_from_path)
+        self.id = resolve_transaction_id(_options, _id, extract_id_from_path)
 
-        if (options.layout and options.layout.field_id not in self.fields):
-            self.fields[options.layout.field_id] = options.layout.name
+        if (_options.layout and _options.layout.field_id not in self.fields):
+            self.fields[_options.layout.field_id] = _options.layout.name
 
         self.exec_tel = Telemetry()
         self.export_tel = Telemetry()

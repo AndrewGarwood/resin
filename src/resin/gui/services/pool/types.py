@@ -7,12 +7,19 @@ from pyqi import export
 from concurrent.futures import Future
 from .assignment import TransactionAssignment
 from resin.gui.core import (Application, Connection)
+from resin.gui.com.gateway import ComGateway
 
 
 @dataclass(frozen=True, slots=True)
 class PendingCommand:
     assignment: TransactionAssignment
     future: Future[Any]
+
+
+class ComGatewayFactory(Protocol):
+    """`Protocol` - callable that returns `resin.gui.com.gateway.ComGateway`  """
+    def __call__(self) -> ComGateway: ...
+
 
 class SapGuiLauncher(Protocol):
     """`Protocol` - callable that launches SAPGUI exe """
@@ -36,5 +43,6 @@ __all__ = export(
     PendingCommand, 
     SapGuiLauncher,
     ConnectionBootstrapper, 
-    ApplicationFactory
+    ApplicationFactory,
+    ComGatewayFactory
 )

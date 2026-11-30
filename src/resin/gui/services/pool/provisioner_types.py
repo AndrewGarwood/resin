@@ -31,7 +31,7 @@ class SessionProvisionerOptionsDict(TypedDict, total=False):
     close_opened_connection_on_exit: bool
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, repr=False) 
 class SessionProvisionerOptions(Json.Serial[SessionProvisionerOptionsDict]):
     """
     *`@extends`* `Serial[SessionProvisionerOptionsDict]`
