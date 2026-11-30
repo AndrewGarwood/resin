@@ -27,7 +27,7 @@ from .locks import NATIVE_DIALOG_HANDLE_LM
 from .types import (NativeSaveDialogOptions)
 from .windows_save import (handle_overwrite, handle_save_edit)
 
-mlog = get_logger(__file__, name_depth=1)
+mlog = get_logger(__file__, name_depth=0)
 
 
 @dataclass
@@ -171,45 +171,43 @@ def _save_worker(
                     poll=poll,
                 ))
 
-            while (
-                not cancel.is_set()
-                and time.monotonic() < deadline
-            ):
+            while (not cancel.is_set() and time.monotonic() < deadline):
+                if (options.cancel_if_file_exists and outpath.exists()):
+                    mlog.debug(LogMsg(
+                        f"Watcher observed existing file at outpath",
+                        f"options.cancel_if_file_exists==True",
+                        f"disposition: setting cancel and exiting"
+                    ))
+                    cancel.set()
+                    break
                 wrapper = _find_save_dialog(
                     desktop,
                     options,
                     owner_hwnd=owner_hwnd,
                 )
-
                 if wrapper is None:
                     cancel.wait(poll)
                     continue
 
                 handle = int(wrapper.handle)
-
-                mlog.debug(
-                    LogMsg(
-                        "Native save dialog candidate detected",
-                        dialog=winauto.describe_window(handle),
-                        expected_owner_hwnd=owner_hwnd,
-                    )
-                )
+                mlog.debug(LogMsg(
+                    "Native save dialog candidate detected",
+                    dialog=winauto.describe_window(handle),
+                    expected_owner_hwnd=owner_hwnd,
+                ))
 
                 if not NATIVE_DIALOG_HANDLE_LM.claim_handle(handle):
                     cancel.wait(poll)
                     continue
-
                 claimed_handle = handle
-
                 try:
                     if (
                         not win32gui.IsWindow(handle) 
                         or not winauto.control_is_available(wrapper)
-                    ):
-                        continue
-
-                    if (owner_hwnd is not None
-                        and not is_owned_by(handle, owner_hwnd)
+                        or (
+                            owner_hwnd is not None
+                            and not is_owned_by(handle, owner_hwnd)
+                        )
                     ):
                         continue
 
@@ -245,10 +243,7 @@ def _save_worker(
         ))
     finally:
         if claimed_handle is not None:
-            NATIVE_DIALOG_HANDLE_LM.release_handle(
-                claimed_handle
-            )
-
+            NATIVE_DIALOG_HANDLE_LM.release_handle(claimed_handle)
         done.set()
 
 @contextmanager
@@ -320,29 +315,23 @@ def _find_save_dialog(
     ):
         try:
             handle = int(candidate.handle)
-
-            if handle in excluded:
-                continue
-
-            if not win32gui.IsWindow(handle):
-                continue
-
-            if not winauto.control_is_available(candidate):
+            if (
+                handle in excluded
+                or not win32gui.IsWindow(handle) 
+                or not winauto.control_is_available(candidate)
+            ):
                 continue
 
             title = candidate.window_text()
 
             if title_pattern.fullmatch(title) is None:
                 continue
-
             if (
                 owner_hwnd is not None
                 and not is_owned_by(handle, owner_hwnd)
             ):
                 continue
-
             candidates.append(candidate)
-
         except Exception as e:
             mlog.debug(LogMsg.err(
                 e,

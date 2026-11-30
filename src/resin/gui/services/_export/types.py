@@ -32,6 +32,11 @@ class NativeSaveDialogOptions:
     overwrite_btn: ControlOptions = _field(default=DEFAULT_OVERWRITE_CONFIRM_BUTTON_OPTIONS)
     retry: RetryOptions = _field(default_factory=RetryOptions)
     backend: DesktopBackend | str | None = None
+    cancel_if_file_exists: bool=True
+    """
+    if outpath exists during watcher's observation, cancel watcher and break from loop
+    - i.e. assumes that data was already exported using SAPGUI's dialog
+    """
 
 
     def __post_init__(self):
