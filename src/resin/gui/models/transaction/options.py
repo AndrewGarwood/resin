@@ -98,7 +98,8 @@ class TransactionOptions(Json.Serial[TransactionOptionsDict]):
         /, 
         *, 
         ref_date: dt.DateValue | None,
-        dt_fmt: str | None = None
+        dt_fmt: str | None = None,
+        **kwargs,
     ) -> Path: # maybe should return None instead?
         """
         - *`@note`* `if path is None` then tries to use `self.export.file.path` 
@@ -113,14 +114,16 @@ class TransactionOptions(Json.Serial[TransactionOptionsDict]):
                 path=FileOptions.get_formatted_path(
                     path=fs.to_path(path), 
                     ref_date=ref_date, 
-                    dt_fmt=dt_fmt
+                    dt_fmt=dt_fmt,
+                    **kwargs
                 )
             )
         else:
             self.export.file.path = FileOptions.get_formatted_path(
                 path=fs.to_path(path or self.export.file.path),
                 ref_date=ref_date,
-                dt_fmt=dt_fmt
+                dt_fmt=dt_fmt,
+                **kwargs
             )
         
         return self.export.file.path
