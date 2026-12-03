@@ -20,7 +20,7 @@ from resin.models import _field
 from ._options import (ControllerOptions, ControllerOptionsDict)
 from .workbook_options import (WorkbookOptions)
 from .types import (
-    AoCmd, AoCommandError, AoMacro, AoProp, AoRefreshDetails, AoResponseCode, AoResponseTup,
+    AoCmd, AoCommandError, AoMacro, AoProp, RefreshDetails, AoResponseCode, AoResponseTup,
     RefreshActiveStatus, WorkbookProperty,
 )
 from .constants import (
@@ -473,7 +473,7 @@ class Controller(BaseController):
         force: bool = False, 
         *,
         resolve_prompts: bool = True,
-    ) -> RefreshOutcome[AoRefreshDetails]:
+    ) -> RefreshOutcome[RefreshDetails]:
         if not isinstance(force, bool) or not isinstance(resolve_prompts, bool):
             raise AoCommandError("force and resolve_prompts must be boolean")
         apply_prompts = wbo.set_prompts if set_prompts is None else set_prompts
@@ -497,7 +497,7 @@ class Controller(BaseController):
                     RefreshStatus.SKIPPED_COOLDOWN, 
                     previous, 
                     previous,
-                    AoRefreshDetails(wbo.ds_alias), 
+                    RefreshDetails(wbo.ds_alias), 
                     skip_reason="cooldown",
                     cooldown_remaining_seconds=remaining,
                 )
@@ -569,7 +569,7 @@ class Controller(BaseController):
                 RefreshStatus.REFRESHED, 
                 previous, 
                 refreshed,
-                AoRefreshDetails(
+                RefreshDetails(
                     wbo.ds_alias, 
                     tuple(resolved), 
                     tuple(responses), 

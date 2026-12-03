@@ -241,7 +241,7 @@ class AoCommandError(WorkbookControllerError):
     """AO rejected a command, prompt or completion observation."""
 
 @dataclass(frozen=True)
-class AoRefreshDetails:
+class RefreshDetails:
     ds_alias: str
     prompts_applied: tuple[str, ...] = ()
     responses: tuple[tuple[str, int], ...] = ()
@@ -294,5 +294,5 @@ __all__ =  export(
     AoObjectType,
     DsAliasState,
     RefreshActiveStatus,
-    AoRefreshDetails,
+    RefreshDetails,
     )
