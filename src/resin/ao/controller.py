@@ -16,7 +16,7 @@ from resin._workbook import (
     cooldown_remaining,
     parse_refresh_timestamp
 )
-from resin.models import _field
+from resin.models import (_field, is_value_range_dict)
 from ._options import (ControllerOptions, ControllerOptionsDict)
 from .workbook_options import (WorkbookOptions)
 from .types import (
@@ -28,6 +28,7 @@ from .constants import (
 )
 from resin.utils import runtime
 from .utils import (
+    compile_range_dict,
     is_busy as ao_is_busy, 
     to_error_tuple, 
     require_ao_bool, 
@@ -322,10 +323,17 @@ class Controller(BaseController):
     ) -> int:
         if not isinstance(resolve_value, bool):
             raise AoCommandError("resolve_value must be boolean")
-        resolved = (
-            _field.resolve_field_value(value) if resolve_value else value
+        # resolved: Any = _VALUE_UNRESOLVED
+        if is_value_range_dict(value):
+            resolved = compile_range_dict(value)
+        else:
+            resolved = (
+                _field.resolve_field_value(value) if resolve_value else value
             )
-        deadline = _deadline if _deadline is not None else self.deadline(timeout_seconds, poll_seconds)
+        deadline = (
+            _deadline if _deadline is not None 
+            else self.deadline(timeout_seconds, poll_seconds)
+        )
         while True:
             deadline.check("AO set prompt")
             try:

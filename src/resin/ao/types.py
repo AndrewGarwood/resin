@@ -77,6 +77,10 @@ class AoMacro(BaseStrEnum):
     """ [SAPSetFilter](https://help.sap.com/docs/SAP_ANALYSIS_OFFICE_CLOUD/b25c777a2c8c4e3da2f472cce24f289c/f27134636c9b1014bf2c9a7eb0e91070.html#:~:text=Troubleshooting-,SAPSetFilter,-With%20this%20API) """
 
     SET_VAR = "SAPSetVariable"
+    """ 
+    - [SAPSetVariable](https://help.sap.com/docs/SAP_ANALYSIS_OFFICE_CLOUD/b25c777a2c8c4e3da2f472cce24f289c/f2713ef16c9b1014bf2c9a7eb0e91070.html#:~:text=Troubleshooting-,SAPSetVariable,-With%20this%20API) 
+    - [Syntax for Entering Values](https://help.sap.com/docs/SAP_ANALYSIS_OFFICE_CLOUD/b25c777a2c8c4e3da2f472cce24f289c/f2714a1f6c9b1014bf2c9a7eb0e91070.html#:~:text=Troubleshooting-,Syntax%20for%20Entering%20Values,-Follow%20these%20syntax)
+    """
     GET_PROPERTY = "SAPGetProperty"
     GET_SRC_INFO = "SAPGetSourceInfo"
     OPEN_WORKBOOK = "SAPOpenWorkbook"

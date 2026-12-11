@@ -43,7 +43,11 @@ class ValueRange(Json.Serial[ValueRangeDict]):
 
     @classmethod
     def from_dict(
-        cls, data: ValueRangeDict | dict[str, Any], /, *, resolve: bool = True
+        cls, 
+        data: ValueRangeDict | dict[str, Any], 
+        /, 
+        *, 
+        resolve: bool = True
     ) -> Self:
         try:
             if not is_value_range_dict(data):

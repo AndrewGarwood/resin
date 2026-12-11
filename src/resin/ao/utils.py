@@ -14,6 +14,7 @@ from resin._workbook.exceptions import (
     ExcelComValueError
 )
 from resin._workbook.utils import is_excel_error_value
+from resin.models._field.value_options import ValueRangeDict
 from .constants import BUSY_HRESULTS, COM_ADD_IN_NAME
 from .types import (AoResponseTup, AoMacro, AoProp, AoCommandError)
 from resin.utils import runtime
@@ -101,7 +102,17 @@ def ensure_sap_ao_ready(
         raise ConnectionBindingError("Cannot connect configured AO add-in") from None
     _probe_macro_readiness(excel, deadline)
 
+def compile_range_dict(value: ValueRangeDict, /, *, exclude: bool = False) -> str:
+    """
+    - in accordance with:
+    [Syntax for Entering Values](https://help.sap.com/docs/SAP_ANALYSIS_OFFICE_CLOUD/b25c777a2c8c4e3da2f472cce24f289c/f2714a1f6c9b1014bf2c9a7eb0e91070.html)
+    - *`@returns`* `f"!{_range}" if exclude else _range` where `_range = f"{value['lower']} - {value['upper']}"`
+    """
+    _range = f"{value['lower']} - {value['upper']}"
+    return f"!{_range}" if exclude else _range
 
+# TODO: handle escaping characters in a value. 
+# b/c some, like `!` and `-` are interpreted by sapao  / used in syntax rules 
 
 __all__ = export(
     is_busy, 
@@ -109,5 +120,6 @@ __all__ = export(
     ensure_sap_ao_ready, 
     to_error_tuple, 
     require_ao_bool,
-    _probe_macro_readiness
+    _probe_macro_readiness,
+    compile_range_dict
 )
