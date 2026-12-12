@@ -14,7 +14,7 @@ class WorkbookOptionsDict(TypedDict, total=False):
     path: Required[str]
     ds_alias: str
     columns: list[str]
-    prompts: Mapping[str, Any]
+    prompts: dict[str, Any]
     set_prompts: bool
 
 class WorkbookOptions(Json.Serial[WorkbookOptionsDict]):
@@ -24,7 +24,7 @@ class WorkbookOptions(Json.Serial[WorkbookOptionsDict]):
     _id: str | None
     path: Path
     ds_alias: str
-    prompts: Mapping[str, Any]
+    prompts: dict[str, Any]
     """
     `query parameters` - SAP AO calls them `prompts`
     """
@@ -41,7 +41,8 @@ class WorkbookOptions(Json.Serial[WorkbookOptionsDict]):
         id: str | None = None,
         ds_alias: str | None=None,
         columns: list[str] | None = None,
-        set_prompts: bool = False
+        set_prompts: bool = False,
+        prompts: dict[str, Any] | None = None
     ):
         self.path = fs.to_path(path)
         self._id = id
@@ -51,6 +52,7 @@ class WorkbookOptions(Json.Serial[WorkbookOptionsDict]):
         )
         self._columns = columns
         self.set_prompts = set_prompts
+        self.prompts = prompts or dict()
 
     @classmethod
     def from_dict(cls, data: WorkbookOptionsDict | dict[str, Any], /) -> Self:
@@ -60,15 +62,15 @@ class WorkbookOptions(Json.Serial[WorkbookOptionsDict]):
                 id=data.get('id'),
                 ds_alias=data.get('ds_alias'),
                 columns=data.get('columns'),
-                set_prompts=data.get('set_prompts', False)
+                set_prompts=data.get('set_prompts', False),
+                prompts=data.get('prompts', {})
             )
         except (ValueError, KeyError): raise
         except Exception as e:
-            raise RuntimeError(LogMsg.err(
-                e, 
+            raise RuntimeError(LogMsg.err(e, 
                 f"Failed to construct ao.WorkbookOptions from dictionary",
                 received=Json.serialize(data)
-            ))
+            )) from e
 
 
     @property

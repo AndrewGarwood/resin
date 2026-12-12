@@ -4,7 +4,7 @@
 from __future__ import annotations
 import tempfile, sys
 from datetime import datetime
-from typing import (Any, Callable, Generator, TYPE_CHECKING, Protocol)
+from typing import (Any, Callable, Generator, TYPE_CHECKING, Literal, Protocol)
 import time, threading
 from pywintypes import com_error
 from contextlib import (contextmanager, ExitStack)
@@ -150,7 +150,7 @@ class BaseController():
             raise
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Literal[False]:
         self._check_thread()
         if self._busy:
             raise WorkbookControllerError("Cannot exit during an active workbook operation")

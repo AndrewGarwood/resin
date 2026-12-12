@@ -117,14 +117,18 @@ its setter takes an iterable. `detect_columns_from_template(src, *,
 sheetname="Sheet1", sep=None)` reads spreadsheet headers through noxl or text
 lists through pyqi; it returns a list, rather than assigning `columns`.
 
-**Current initialization caveats:** `WorkbookOptions` neither initializes
+`WorkbookOptions` neither initializes
 `prompts` nor consumes the `prompts` entry in `from_dict`; assign `.prompts`
-explicitly when applying prompts. AO controller entry currently calls only the
-base no-op startup hook: it does not call `_connect_com_addin` or probe macros.
+explicitly when applying prompts.
+At controller entry, AO initializes the plug-in with a temporary blank workbook,
+then closes it without saving before opening any target workbook. Startup is
+bounded by `startup_timeout_seconds`.
 `ensure_sap_ao_ready(excel, *, timeout_seconds=90, poll_seconds=1,
 addin_name="SapExcelAddIn", clock=..., sleep=..., pump=...)` explicitly connects
-the exact configured add-in and probes `SAPGetProperty("LastError")`;
-`wait_for_ao_ready` waits for Excel idle and probes, but does not connect it.
+the exact configured add-in, waits for its automation object, and activates
+the Analysis plug-in before probing `SAPGetProperty("LastError")`. A connected
+COM add-in does not by itself make the SAP macros callable. `wait_for_ao_ready`
+waits for Excel idle and probes, but does not connect or activate the plug-in.
 
 Example function (syntax-checked only; calling it starts Excel/SAP work):
 
@@ -137,20 +141,19 @@ def refresh_ao():
     workbook = WorkbookOptions("C:\\reports\\analysis.xlsm", set_prompts=True)
     workbook.prompts = {"{field_id}": {"sentinel": "CURRENT_DAY"}}
     with ao.Controller(options) as controller:
-        ao.ensure_sap_ao_ready(
-            controller.session.excel, addin_name=options.addin_name
-        )
         return controller.refresh(workbook, timeout_minutes=30)
 ```
 
-AO refresh activates the workbook, waits for an active/connected datasource with
-clear `LastError`, reads `LastRefreshedAt`, and checks cooldown. It then:
+AO refresh activates the workbook, waits for Excel to become idle, reads
+`LastRefreshedAt`, and checks cooldown. A datasource need not be connected
+before the first refresh; the initial refresh can establish its connection.
+If not skipped, the controller:
 
 1. Executes an initial `SAPExecuteCommand("RefreshData")`; waits for an advanced
    timestamp, datasource readiness, Excel idle, and clear error.
 2. Disables refresh behavior and pauses variable submission; sets each requested
    prompt with `SAPSetVariable(key, value, value_fmt, ds_alias)`.
-3. Enables refresh behavior and resumes variable submission; verifies the
+3. Resumes variable submission before enabling refresh behavior; verifies the
    pre-final timestamp has not regressed.
 4. Dispatches a final `RefreshData`, verifies another timestamp advance, then
    commits. This two-refresh sequence also runs when no prompts are applied.

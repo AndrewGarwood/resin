@@ -33,7 +33,8 @@ from .utils import (
     to_error_tuple, 
     require_ao_bool, 
     _probe_macro_readiness,
-    error_is_clear
+    error_is_clear,
+    ensure_sap_ao_ready
 )
 from pyqi import (Array, require, safe, guard, Function, Json)
 from lute import LogMsg, get_logger
@@ -45,6 +46,11 @@ _UNRESOLVED = {
     str(AoResponseCode.DATASOURCE_INVALID), 
     str(AoResponseCode.DATASOURCE_UNRESOLVED)
 }
+
+_RESUME_REFRESH = (
+    (AoMacro.EXEC_CMD, (str(AoCmd.PAUSE_VARIABLE_SUBMIT), "Off")),
+    (AoMacro.SET_REFRESH, ("On",)),
+)
 
 
 class Controller(BaseController):
@@ -68,7 +74,23 @@ class Controller(BaseController):
         )
 
     def _on_enter(self, deadline: Deadline) -> None:
-        return super()._on_enter(deadline)
+        mlog.debug("Initializing the Analysis plug-in before opening the target workbook")
+        excel = self.session.excel
+        deadline.check("AO add-in readiness")
+        blank = excel.Workbooks.Add()
+        try:
+            ensure_sap_ao_ready(
+                excel,
+                addin_name=self.options.addin_name,
+                timeout_seconds=deadline.remaining(),
+                poll_seconds=self.options.poll_seconds,
+                clock=self._clock,
+                sleep=self._sleep,
+                pump=self._pump,
+            )
+            self.wait_for_idle(deadline)
+        finally:
+            blank.Close(SaveChanges=False)
 
     def _on_exit(self) -> None:
         pass
@@ -94,12 +116,14 @@ class Controller(BaseController):
         self._pump()
         try:
             result = self.session.excel.Run(str(macro), *args)
-        except Exception as error:
-            if self.is_fatal(error):
-                self.invalidate(error)
-            if ao_is_busy(error): 
+        except Exception as e:
+            if self.is_fatal(e):
+                self.invalidate(e)
+            if ao_is_busy(e): 
                 raise
-            raise AoCommandError(f"AO macro {macro} failed") from None
+            raise AoCommandError(LogMsg.err(e,
+                f"AO macro {macro} failed",
+            )) from e
         if _deadline is not None:
             _deadline.check("AO macro")
         return result
@@ -385,31 +409,16 @@ class Controller(BaseController):
         responses: list[tuple[str, int]] | None = None,
     ) -> None:
         status = RefreshActiveStatus(status)
-        refresh, pause = (
-            ("On", "Off") if status == RefreshActiveStatus.ACTIVE 
-            else ("Off", "On")
+        actions = _RESUME_REFRESH if status == RefreshActiveStatus.ACTIVE else (
+            (AoMacro.SET_REFRESH, ("Off",)),
+            (AoMacro.EXEC_CMD, (str(AoCmd.PAUSE_VARIABLE_SUBMIT), "On")),
         )
-        self._checked(
-            AoMacro.SET_REFRESH, 
-            refresh, 
-            deadline=deadline, 
-            responses=responses
-        )
-        self._checked(
-            AoMacro.EXEC_CMD, 
-            str(AoCmd.PAUSE_VARIABLE_SUBMIT), 
-            pause, 
-            deadline=deadline, 
-            responses=responses
-        )
+        for macro, args in actions:
+            self._checked(macro, *args, deadline=deadline, responses=responses)
 
     def _restore_refresh(self, deadline: Deadline) -> None:
         errors: list[Exception] = []
-        _actions = (
-            (AoMacro.SET_REFRESH, ("On",)),
-            (AoMacro.EXEC_CMD, (str(AoCmd.PAUSE_VARIABLE_SUBMIT), "Off")),
-        )
-        for macro, args in _actions:
+        for macro, args in _RESUME_REFRESH:
             try: self._checked(macro, *args, deadline=deadline)
             except Exception as e: errors.append(e)
         if errors:
@@ -418,8 +427,8 @@ class Controller(BaseController):
         
     def set_refresh_active_status(self, status: RefreshActiveStatus, /, sleep: int = 1) -> None:
         """
-        - `status == 'active'` → set `SAPSetRefreshBehaviour` to `"On"` and 
-        `PauseVariableSubmit` to `"Off"`
+        - `status == 'active'` → set `PauseVariableSubmit` to `"Off"` before
+        setting `SAPSetRefreshBehaviour` to `"On"`
         - `status == 'inactive' →` set `SAPSetRefreshBehaviour` to `"Off"` and 
         `PauseVariableSubmit` to `"On"`
         - [SAPSetRefreshBehaviour](https://help.sap.com/docs/SAP_ANALYSIS_OFFICE_CLOUD/b25c777a2c8c4e3da2f472cce24f289c/f27144cb6c9b1014bf2c9a7eb0e91070.html)
@@ -489,9 +498,10 @@ class Controller(BaseController):
             raise AoCommandError("set_prompts must be boolean")
         
         with self.operation(wbo.path, timeout_minutes=timeout_minutes) as txn:
-            txn.phase = "AO datasource readiness"
+            txn.phase = "AO workbook readiness"
             txn.wb.Activate()
-            self._wait_datasource(wbo.ds_alias, txn.deadline)
+            mlog.debug("Waiting for Excel to finish opening the AO workbook")
+            self.wait_for_idle(txn.deadline)
             previous = self._timestamp(txn.wb, txn.deadline)
             txn.last_timestamp = previous
             remaining = cooldown_remaining(
@@ -513,6 +523,7 @@ class Controller(BaseController):
             resolved: dict[str, Any] = dict()
             responses: list[tuple[str, int]] = []
             txn.phase = "AO initial refresh"
+            mlog.debug("Dispatching the initial AO refresh")
             self._checked(
                 AoMacro.EXEC_CMD, 
                 str(AoCmd.REFRESH_DATA), 
@@ -565,7 +576,7 @@ class Controller(BaseController):
             finally:
                 if restoration_needed:
                     try:
-                        # Do not silently extend an exhausted operation deadline.
+                        # "Do not silently extend an exhausted operation deadline.""
                         self._restore_refresh(txn.deadline)
                     except Exception as restoration_error:
                         self.invalidate(restoration_error)

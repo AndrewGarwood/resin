@@ -5,19 +5,22 @@
 import time
 from typing import Any, Callable, Sequence
 
+from pywintypes import com_error
 from pyqi import (require, export)
-
+from lute import LogMsg
 from resin._workbook.deadline import Deadline
 from resin._workbook.exceptions import (
-    ConnectionBindingError, 
-    WorkbookControllerError, 
+    ConnectionBindingError,
     ExcelComValueError
 )
 from resin._workbook.utils import is_excel_error_value
 from resin.models._field.value_options import ValueRangeDict
-from .constants import BUSY_HRESULTS, COM_ADD_IN_NAME
+from .constants import BUSY_HRESULTS, COM_ADD_IN_NAME, ANALYSIS_PLUGIN_ID
 from .types import (AoResponseTup, AoMacro, AoProp, AoCommandError)
 from resin.utils import runtime
+
+
+
 
 
 def require_ao_bool(value: object, /, label: str) -> bool:
@@ -67,7 +70,9 @@ def _probe_macro_readiness(
             excel.Run(AoMacro.GET_PROPERTY.value, AoProp.LAST_ERROR.value)
         except Exception as e:
             if (not is_busy(e)):
-                raise ConnectionBindingError("")
+                raise ConnectionBindingError(LogMsg.err(e,
+                    "Encountered error not related to is_busy() when probing macro readiness"
+                    )) from e
             deadline.pause()
         else:
             deadline.check(label)
@@ -84,7 +89,7 @@ def ensure_sap_ao_ready(
     sleep: Callable[[float], None] = time.sleep,
     pump: Callable[[], None] = runtime.pump_waiting_messages,
 ) -> None:
-    """Probe only the exact configured add-in in a borrowed Excel instance."""
+    """Connect the configured COM add-in and activate Analysis before probing."""
     deadline = Deadline(
         require.positive_number(timeout_seconds, "timeout_seconds"),
         clock=clock, sleep=sleep, pump=pump,
@@ -95,11 +100,29 @@ def ensure_sap_ao_ready(
         if not bool(addin.Connect):
             addin.Connect = True
         if not bool(addin.Connect):
-            raise ConnectionBindingError("Configured AO add-in is not connected")
-    except WorkbookControllerError:
-        raise
-    except Exception:
-        raise ConnectionBindingError("Cannot connect configured AO add-in") from None
+            raise ConnectionBindingError(f"AO add-in {addin_name!r} is not connected")
+    except com_error as error:
+        raise ConnectionBindingError(LogMsg.err(
+            error, f"Cannot connect AO add-in {addin_name!r}"
+        )) from error
+
+    while True:
+        deadline.check("AO Analysis plug-in activation")
+        try:
+            automation = addin.Object
+            if automation is not None:
+                if not automation.ActivatePlugin(ANALYSIS_PLUGIN_ID):
+                    raise ConnectionBindingError(
+                        f"AO add-in {addin_name!r} rejected Analysis plug-in activation"
+                    )
+                break
+        except com_error as error:
+            if not is_busy(error):
+                raise ConnectionBindingError(LogMsg.err(
+                    error, f"Cannot activate the Analysis plug-in in AO add-in {addin_name!r}"
+                )) from error
+        deadline.pause()
+
     _probe_macro_readiness(excel, deadline)
 
 def compile_range_dict(value: ValueRangeDict, /, *, exclude: bool = False) -> str:
