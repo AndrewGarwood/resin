@@ -67,7 +67,7 @@ class StagingPolicy(BaseStrEnum):
     NEVER = "never"
 
 TDetails = TypeVar("TDetails")
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class RefreshOutcome(Generic[TDetails]):
     status: RefreshStatus
     path: Path
@@ -87,6 +87,7 @@ class RefreshOutcome(Generic[TDetails]):
         return {
             "status": str(self.status),
             "path": str(self.path),
+            "publication": str(self.publication),
             "started_at": self.started_at.strftime(FormatString.YMD_TIME_HYPHEN),
             "ended_at": self.ended_at.strftime(FormatString.YMD_TIME_HYPHEN),
             "last_refreshed_at": (
@@ -94,15 +95,15 @@ class RefreshOutcome(Generic[TDetails]):
                 if self.last_refreshed_at 
                 else None
             ),
-            "publication": str(self.publication),
-            "details": self.details.to_dict() if isinstance(self.details, SupportsToDict) else str(self.details),
-            "skip_reason": self.skip_reason,
             "cooldown_remaining_seconds": self.cooldown_remaining_seconds,
             "message": (
                 None if not self.message 
                 else self.message.to_dict() if isinstance(self.message, LogMsg) 
-                else self.message)
-            }
+                else self.message
+            ),
+            "skip_reason": self.skip_reason,
+            "details": self.details.to_dict() if isinstance(self.details, SupportsToDict) else str(self.details),
+        }
 
     def __str__(self):
         return json_stringify(self.to_dict())

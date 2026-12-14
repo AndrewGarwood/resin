@@ -16,7 +16,7 @@ from resin._workbook.exceptions import (
 from resin._workbook.utils import is_excel_error_value
 from resin.models._field.value_options import ValueRangeDict
 from .constants import BUSY_HRESULTS, COM_ADD_IN_NAME, ANALYSIS_PLUGIN_ID
-from .types import (AoResponseTup, AoMacro, AoProp, AoCommandError)
+from .types import (AoResponseTuple, AoMacro, AoProp, AoCommandError)
 from resin.utils import runtime
 
 
@@ -39,7 +39,7 @@ def is_busy(error: Exception) -> bool:
     return isinstance(hresult, int) and hresult in BUSY_HRESULTS
 
 
-def to_error_tuple(value: Any, /) -> AoResponseTup:
+def to_error_tuple(value: Any, /) -> AoResponseTuple:
     """ *`@returns`* `(response_code, message)` """
     while isinstance(value, (tuple, list)) and len(value) == 1:
         value = value[0]

@@ -20,9 +20,10 @@ from resin.models import (_field, is_value_range_dict)
 from ._options import (ControllerOptions, ControllerOptionsDict)
 from .workbook_options import (WorkbookOptions)
 from .types import (
-    AoCmd, AoCommandError, AoMacro, AoProp, RefreshDetails, AoResponseCode, AoResponseTup,
+    AoCmd, AoCommandError, AoMacro, AoProp, AoResponseCode, AoResponseTuple,
     RefreshActiveStatus, WorkbookProperty,
 )
+from .refresh_details import RefreshDetails
 from .constants import (
     DEFAULT_AO_DATASOURCE,
 )
@@ -36,7 +37,7 @@ from .utils import (
     error_is_clear,
     ensure_sap_ao_ready
 )
-from pyqi import (Array, require, safe, guard, Function, Json)
+from pyqi import (Array, require, safe, guard, Function, Json, dt)
 from lute import LogMsg, get_logger
 
 mlog = get_logger(__file__, name_depth=1)
@@ -184,7 +185,7 @@ class Controller(BaseController):
         try: return self.last_error
         except Exception: return (None, "<AO LastError unavailable>")
 
-    def _last_error_tuple(self) -> AoResponseTup:
+    def _last_error_tuple(self) -> AoResponseTuple:
         return to_error_tuple(self.get_last_error())
 
     @property
@@ -228,15 +229,26 @@ class Controller(BaseController):
     ) -> None:
         kwargs = {
             "ds_alias": ds_alias,
-            "is_active":str(safe.invoke_method(
-                self, "_get_property", AoProp.IS_DATA_SOURCE_ACTIVE, ds_alias
+            "is_active": str(safe.execute_deferred(
+                Function.Deferred(
+                    self._get_property, 
+                    AoProp.IS_DATA_SOURCE_ACTIVE, 
+                    ds_alias
+                )
             )),
-            "is_connected":str(safe.invoke_method(
-                self, "_get_property", AoProp.IS_CONNECTED, ds_alias
+            "is_connected": str(safe.execute_deferred(
+                Function.Deferred(
+                    self._get_property, 
+                    AoProp.IS_CONNECTED, 
+                    ds_alias
+                )
             )),
-            "is_auto_refresh": str(safe.invoke_method(
-                self, "_get_property", AoProp.IS_AUTO_REFRESH
-            )),
+            "is_auto_refresh": str(safe.execute_deferred(
+                Function.Deferred(
+                    self._get_property,
+                    AoProp.IS_AUTO_REFRESH,
+                )
+            ))
         }
         if (include_last_error):
             kwargs["last_error"] = self.get_last_error()
@@ -518,12 +530,16 @@ class Controller(BaseController):
                     RefreshDetails(wbo.ds_alias), 
                     skip_reason="cooldown",
                     cooldown_remaining_seconds=remaining,
+                    message=LogMsg(
+                        f"Skipping refresh attempt made before end of cooldown",
+                        time_remaining=dt.seconds_to.minsecstr(remaining)
+                        )
                 )
             prompts: Mapping[str, Any] = wbo.prompts if apply_prompts else {}
             resolved: dict[str, Any] = dict()
             responses: list[tuple[str, int]] = []
             txn.phase = "AO initial refresh"
-            mlog.debug("Dispatching the initial AO refresh")
+            mlog.debug("Dispatching initial AO refresh")
             self._checked(
                 AoMacro.EXEC_CMD, 
                 str(AoCmd.REFRESH_DATA), 

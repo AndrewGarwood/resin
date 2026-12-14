@@ -6,10 +6,11 @@ from datetime import datetime
 from enum import auto
 from typing import (TypeAlias, Any)
 from json import dumps
+from lute import LogMsg, annotate
 from pyqi import (BaseStrEnum, BaseIntEnum, export)
 from resin._workbook.exceptions import WorkbookControllerError
 
-AoResponseTup: TypeAlias = tuple[
+AoResponseTuple: TypeAlias = tuple[
     str | None, 
     str | None
 ]
@@ -244,48 +245,9 @@ class AoCmd(BaseStrEnum):
 class AoCommandError(WorkbookControllerError):
     """AO rejected a command, prompt or completion observation."""
 
-@dataclass(frozen=True)
-class RefreshDetails:
-    ds_alias: str
-    prompts_applied: tuple[str, ...] = ()
-    responses: tuple[tuple[str, int], ...] = ()
-    completion_verified: bool = False
-    live_semantics_verified: bool = False
-    last_data_update: Any | None = None
-    last_data_update_max: Any | None = None
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "ds_alias": self.ds_alias,
-            "prompts_applied": list(self.prompts_applied),
-            "responses": list[self.responses],
-            "completion_verified": self.completion_verified,
-            "live_semantics_verified": self.live_semantics_verified,
-            "last_data_update": self.get_last_data_update(),
-            "last_data_update_max": self.get_last_data_update_max()
-        }
-
-    def __str__(self):
-        return "<AoRefreshDetails>" + dumps(self.to_dict(), indent=4)
-
-    def get_last_data_update(self):
-        val = self.last_data_update
-        return (
-            val.isoformat() if isinstance(val, datetime) 
-            else str(val) if val is not None 
-            else None
-        )
-    def get_last_data_update_max(self):
-        val = self.last_data_update_max
-        return (
-            val.isoformat() if isinstance(val, datetime) 
-            else str(val) if val is not None 
-            else None
-        )
-
 
 __all__ =  export(
-    "AoResponseTup",
+    "AoResponseTuple",
     AoCommandError,
     AoProp,
     AoResponseCode,
@@ -298,5 +260,4 @@ __all__ =  export(
     AoObjectType,
     DsAliasState,
     RefreshActiveStatus,
-    RefreshDetails,
     )
