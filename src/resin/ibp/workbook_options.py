@@ -20,6 +20,10 @@ class WorkbookOptionsDict(TypedDict, total=False):
 class WorkbookOptions(Json.Serial[WorkbookOptionsDict]):
     """
     *`@extends`* `Json.Serial[WorkbookOptionsDict]`
+    - `∄` a parameter mapping parmeter fields to values (like in `ao.WorkbookOptions`) 
+    b/c `IBP API` is disabled at my company so can't use/test.
+        - TODO: could ask agent to read the ibp api documentation and try its best at implementing it.
+        *"make no mistakes"* ofc
     """
     path: Path
     sheetname: str = DEFAULT_SHEETNAME
