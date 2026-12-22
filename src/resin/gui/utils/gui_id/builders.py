@@ -143,7 +143,7 @@ __all__ = export(
     cntl_grid,
     txn_variant_created_by,
     txn_variant_name,
-    txn_variant_name,
+    txn_variant_fields,
     execute_txn_btn,
     ctxt_cell_id,
     cell_index_suffix,
