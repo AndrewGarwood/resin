@@ -21,7 +21,7 @@ from resin.gui import (
     SessionProvisionerOptions,
     Transaction,
     TransactionOptions,
-    default_sap_gui_launcher,
+    default_launcher,
 )
 from resin.gui.services._export import _toolbar, dialog, via_toolbar
 from resin.gui.services._export.watcher import NativeSaveDialogWatcher
@@ -114,7 +114,7 @@ def probe(
 
     with com_apartment():
         provisioned = SessionProvisioner(
-            provisioner_options, launcher=default_sap_gui_launcher
+            provisioner_options, launcher=default_launcher
         ).provision()
         source_session = provisioned.bindings[0].locator.resolve()
         connection = source_session.connection

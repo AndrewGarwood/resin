@@ -79,8 +79,11 @@ def provision_session_bindings(
         return bindings
 
 
-def default_sap_gui_launcher() -> None:
-    """ `fs.launch_executable(AppManager.exe())` """
+def default_launcher() -> None:
+    """ 
+    `fs.launch_executable(AppManager.exe())`
+    - terminates existing `SAPGUI` processes
+    """
     _ = launch_executable(AppManager.exe())
     time.sleep(2)
     return None
@@ -89,5 +92,5 @@ __all__ = export(
     provision_session_bindings, 
     discover_session_bindings, 
     discover_session_locators,
-    default_sap_gui_launcher
+    default_launcher
 )

@@ -25,6 +25,7 @@ from .session_locator import (SessionLocator)
 from .provisioner import (SessionProvisioner, SessionProvisionerOptions)
 from .provisioner_types import (SessionProvisioningResult, SessionProvisionerOptionsDict)
 from .exceptions import (SessionPoolError)
+from .utils import (default_launcher)
 from pyqi import (Arbitrary, resolve_arbitrary, Array, Result, Json)
 
 
@@ -87,7 +88,7 @@ class SessionPool():
         *, 
         options: SessionPoolOptions | None=None,
         gateway_factory: ComGatewayFactory = ComGateway,
-        launcher: SapGuiLauncher | None = None,
+        launcher: SapGuiLauncher = default_launcher,
         connection_bootstrapper: ConnectionBootstrapper | None = None
     ) -> Self:
         prov = (
