@@ -7,7 +7,7 @@ that resolves, uses, and conditionally closes its bound session."
 from __future__ import annotations
 from collections.abc import Iterable
 from concurrent.futures import Future
-from typing import (Any, Callable, Self, Sequence, overload, Literal)
+from typing import (Any, Callable, Final, Self, Sequence, overload, Literal, Iterable)
 from resin.utils import runtime
 from resin.gui.com.gateway import ComGateway
 from resin.gui.services.pool.connection import ConnectionLease
@@ -26,7 +26,6 @@ from .provisioner import (SessionProvisioner, SessionProvisionerOptions)
 from .provisioner_types import (SessionProvisioningResult, SessionProvisionerOptionsDict)
 from .exceptions import (SessionPoolError)
 from pyqi import (Arbitrary, resolve_arbitrary, Array, Result, Json)
-
 
 
 class SessionPool():
@@ -288,36 +287,45 @@ class SessionPool():
     @overload
     def run(
         self,
-        transactions: Arbitrary[Transaction], 
+        transactions: Transaction, 
         /,
-        *,
-        return_dict: Literal[False],
-        key_normalizer: None = None
-    ) -> list[Result[TransactionDetails]]: ...
-    
+    ) -> Result[TransactionDetails]: ...
+
     @overload
     def run(
         self,
-        transactions: Arbitrary[Transaction], 
+        transactions: Iterable[Transaction], 
         /,
         *,
-        return_dict: Literal[True],
+        return_dict: Literal[True] = True,
         key_normalizer: Callable[[str], str] | None = None
     ) -> dict[str, Result[TransactionDetails]]: ...
 
+    @overload
+    def run(
+        self,
+        transactions: Iterable[Transaction], 
+        /,
+        *,
+        return_dict: Literal[False] | None,
+        key_normalizer: None = None
+    ) -> list[Result[TransactionDetails]]: ...
+    
     def run(
         self,
         transactions: Arbitrary[Transaction], 
         /,
         *,
-        return_dict: bool=False,
+        return_dict: bool | None=False,
         key_normalizer: Callable[[str], str] | None = None
     ):
         """
         - *`@param`* `key_normalizer` - if defined and `return_dict is True` then 
         apply this function to `result.data.txn_id` to generate keys of returned dictionary 
+        - *`@returns`* `Result[TransactionDetails]` if `isinstance(transactions, Transaction)`
         """
         self._require_started()
+        is_single_txn = isinstance(transactions, Transaction)
         txns = list(resolve_arbitrary(transactions))
         self.validate_transactions(txns)
         batches = Array.partition(txns, self.size)
@@ -335,7 +343,8 @@ class SessionPool():
             #     #         f"Closed process holding exported file = {bool(fs.kill_procs([proc]))}"
             #     #     )
             #     results.append(r)
-
+        if (is_single_txn):
+            return results[0]
         return (
             build_result_dict(results, key_normalizer=key_normalizer) 
             if return_dict 

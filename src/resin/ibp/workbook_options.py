@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import (TypedDict, Any, Self, Required)
 from pyqi import (Json, require, export, fs)
 from lute import LogMsg
-from noxl import (CellAddress, CellAddressLike)
+from noxl import (CellAddress, CellAddressLike, pyxl)
 from .constants import (DEFAULT_SHEETNAME, DEFAULT_DATA_ORIGIN)
 
 
@@ -20,7 +20,7 @@ class WorkbookOptionsDict(TypedDict, total=False):
 class WorkbookOptions(Json.Serial[WorkbookOptionsDict]):
     """
     *`@extends`* `Json.Serial[WorkbookOptionsDict]`
-    - `∄` a parameter mapping parmeter fields to values (like in `ao.WorkbookOptions`) 
+    - `∄` a property mapping parmeter fields to values (like in `ao.WorkbookOptions`) 
     b/c `IBP API` is disabled at my company so can't use/test.
         - TODO: could ask agent to read the ibp api documentation and try its best at implementing it.
         *"make no mistakes"* ofc
@@ -85,6 +85,52 @@ class WorkbookOptions(Json.Serial[WorkbookOptionsDict]):
     @property
     def info_addr(self) -> CellAddress:
         return self.header_origin.offset(rows=-1)
+
+    def row_count(self) -> int:
+        """
+        *`@returns`* 
+        `pyxl.get_row_count(self.path, sheetname=self.sheetname, origin=self.data_origin)`
+        """
+        return pyxl.get_row_count(
+            self.path, 
+            sheetname=self.sheetname, 
+            origin=self.data_origin
+        )
+
+    def header_index(self):
+        """
+        *`@returns`* 
+        `pyxl.find_header(self.path, sheetname=self.sheetname, required_headers=self.required_headers)`
+        """
+        return pyxl.find_header(
+            self.path, 
+            sheetname=self.sheetname, 
+            required_headers=self.required_headers
+        )
+
+    def rows(
+        self, 
+        max_cols: int | None = None,
+        values_only: bool = True
+    ):
+        """
+        *`@returns`*
+        `pyxl.read_rows(
+            self.path, 
+            sheetname=self.sheetname,
+            origin=self.data_origin, 
+            max_cols=max_cols, 
+            values_only=values_only
+        )`
+        """
+        return pyxl.read_rows(
+            self.path,
+            sheetname=self.sheetname,
+            origin=self.data_origin, 
+            max_cols=max_cols, 
+            values_only=values_only
+        )
+        
 
     def with_path(
         self, 
